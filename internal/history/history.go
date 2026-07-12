@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"flyway/internal/dialect"
+	"github.com/semay-cli/flyway/internal/dialect"
 )
 
 // HistoryRecord represents a row in the schema history table.
@@ -66,12 +66,11 @@ func (m *Manager) Rebind(query string) string {
 	return sb.String()
 }
 
-
 // TableExists checks if the history table exists in the schema.
 func (m *Manager) TableExists(ctx context.Context, conn *sql.Conn) (bool, error) {
 	quoted := m.dialect.QuotedTable(m.schema, m.table)
-	
-	// A simple SELECT query check is dialect-safe if it fails or succeeds, 
+
+	// A simple SELECT query check is dialect-safe if it fails or succeeds,
 	// but querying schema metadata or doing a light query is better.
 	query := fmt.Sprintf("SELECT 1 FROM %s WHERE 1=0", quoted)
 	_, err := conn.ExecContext(ctx, query)
@@ -106,7 +105,7 @@ ORDER BY installed_rank ASC`, quoted)
 		var rec HistoryRecord
 		var ver sql.NullString
 		var installedOn time.Time
-		
+
 		err := rows.Scan(
 			&rec.InstalledRank,
 			&ver,
@@ -122,7 +121,7 @@ ORDER BY installed_rank ASC`, quoted)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan history record row: %w", err)
 		}
-		
+
 		if ver.Valid {
 			rec.Version = &ver.String
 		}

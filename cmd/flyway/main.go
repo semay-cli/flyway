@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"flyway"
+	"github.com/semay-cli/flyway"
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/jackc/pgx/v5/stdlib"

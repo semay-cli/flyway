@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"flyway/internal/dialect"
-	"flyway/internal/history"
-	"flyway/internal/migration"
-	"flyway/internal/parser"
+	"github.com/semay-cli/flyway/internal/dialect"
+	"github.com/semay-cli/flyway/internal/history"
+	"github.com/semay-cli/flyway/internal/migration"
+	"github.com/semay-cli/flyway/internal/parser"
 )
 
 // Flyway coordinates database migration operations.
@@ -261,7 +261,7 @@ func (f *Flyway) Migrate(ctx context.Context) error {
 	maxRank := 0
 	appliedVersions := make(map[string]history.HistoryRecord)
 	appliedRepeatables := make(map[string]history.HistoryRecord)
-	
+
 	for _, r := range records {
 		if r.InstalledRank > maxRank {
 			maxRank = r.InstalledRank
@@ -287,7 +287,7 @@ func (f *Flyway) Migrate(ctx context.Context) error {
 
 	// Split discovered into target lists
 	sqlParser := parser.NewSQLParser(f.cfg.Placeholders, f.cfg.PlaceholderPrefix, f.cfg.PlaceholderSuffix)
-	
+
 	// Track version execution order
 	var latestAppliedVersion *migration.Version
 	for _, r := range records {
@@ -387,7 +387,7 @@ func (f *Flyway) executeMigration(ctx context.Context, conn *sql.Conn, mgr *hist
 		if err != nil {
 			return fmt.Errorf("failed to start transaction: %w", err)
 		}
-		
+
 		for _, stmt := range statements {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
 				execErr = fmt.Errorf("failed to execute statement in transaction: %w\nStatement: %s", err, stmt)
@@ -402,7 +402,7 @@ func (f *Flyway) executeMigration(ctx context.Context, conn *sql.Conn, mgr *hist
 				v := mig.Version.String()
 				verStr = &v
 			}
-			
+
 			query := fmt.Sprintf(`
 INSERT INTO %s (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, mgr.QuotedTable())
@@ -448,7 +448,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, mgr.QuotedTable())
 			v := mig.Version.String()
 			verStr = &v
 		}
-		
+
 		_ = mgr.InsertRecord(ctx, conn, history.HistoryRecord{
 			InstalledRank: rank,
 			Version:       verStr,
@@ -572,7 +572,7 @@ func (f *Flyway) validateInternal(discovered []migration.Migration, records []hi
 			}
 
 			if rec.Success && disc.Checksum != rec.Checksum {
-				return fmt.Errorf("checksum mismatch for migration version %s (%s): DB checksum is %s, local file checksum is %s", 
+				return fmt.Errorf("checksum mismatch for migration version %s (%s): DB checksum is %s, local file checksum is %s",
 					*rec.Version, rec.Script, rec.Checksum, disc.Checksum)
 			}
 		} else {
@@ -759,7 +759,7 @@ func (info *MigrationInfoService) Print() string {
 	sb.WriteString(fmt.Sprintf("%-6s | %-12s | %-30s | %-12s | %-20s | %-10s\n", "Rank", "Version", "Description", "Type", "Installed On", "State"))
 	sb.WriteString(strings.Repeat("-", 102) + "\n")
 	for _, s := range info.Statuses {
-		sb.WriteString(fmt.Sprintf("%-6d | %-12s | %-30s | %-12s | %-20s | %-10s\n", 
+		sb.WriteString(fmt.Sprintf("%-6d | %-12s | %-30s | %-12s | %-20s | %-10s\n",
 			s.InstalledRank, s.Version, s.Description, s.Type, s.InstalledOn, s.State))
 	}
 	return sb.String()
