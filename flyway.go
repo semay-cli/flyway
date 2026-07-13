@@ -25,8 +25,12 @@ type Flyway struct {
 	ownDB   bool // Tracks if we opened the database and should close it
 }
 
-// New creates a new Flyway instance using the provided Config.
-func New(cfg Config) (*Flyway, error) {
+// New creates a new Flyway instance using the provided Config and optional functional overrides.
+func New(cfg Config, opts ...Option) (*Flyway, error) {
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+
 	// Apply defaults
 	defaults := DefaultConfig()
 	if cfg.Table == "" {

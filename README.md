@@ -21,7 +21,7 @@ A production-quality, zero-dependency database migration library for Go, equival
 ## Installation
 
 ```bash
-go get flyway
+go get github.com/semay-cli/flyway
 ```
 
 ---
@@ -38,7 +38,7 @@ import (
 	"database/sql"
 	"log"
 	
-	"flyway"
+	"github.com/semay-cli/flyway"
 	_ "github.com/jackc/pgx/v5/stdlib" // Import your preferred database driver
 )
 

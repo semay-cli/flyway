@@ -65,21 +65,20 @@ CREATE VIEW IF NOT EXISTS user_names AS SELECT name FROM users;
 		return nil
 	}
 
-	cfg := DefaultConfig()
-	cfg.Driver = "sqlite3"
-	cfg.DB = db
-	cfg.Locations = []string{"filesystem:" + tmpDir}
-	cfg.Placeholders = map[string]string{"env_suffix": "test"}
-	cfg.CleanDisabled = false
-
-	cfg.Callbacks.BeforeMigrate = append(cfg.Callbacks.BeforeMigrate, cb)
-	cfg.Callbacks.AfterMigrate = append(cfg.Callbacks.AfterMigrate, cb)
-	cfg.Callbacks.BeforeEach = append(cfg.Callbacks.BeforeEach, cb)
-	cfg.Callbacks.AfterEach = append(cfg.Callbacks.AfterEach, cb)
-	cfg.Callbacks.BeforeClean = append(cfg.Callbacks.BeforeClean, cb)
-	cfg.Callbacks.AfterClean = append(cfg.Callbacks.AfterClean, cb)
-
-	fw, err := New(cfg)
+	fw, err := New(
+		DefaultConfig(),
+		WithDB(db),
+		WithDriver("sqlite3"),
+		WithLocations("filesystem:"+tmpDir),
+		WithPlaceholders(map[string]string{"env_suffix": "test"}),
+		WithCleanDisabled(false),
+		WithCallback(EventBeforeMigrate, cb),
+		WithCallback(EventAfterMigrate, cb),
+		WithCallback(EventBeforeEach, cb),
+		WithCallback(EventAfterEach, cb),
+		WithCallback(EventBeforeClean, cb),
+		WithCallback(EventAfterClean, cb),
+	)
 	if err != nil {
 		t.Fatalf("failed to initialize Flyway: %v", err)
 	}
