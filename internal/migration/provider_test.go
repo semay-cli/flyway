@@ -1,6 +1,7 @@
 package migration
 
 import (
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -24,8 +25,8 @@ func TestParseMigrationFileName(t *testing.T) {
 		{"U1__undo_init.sql", "V", "R", "U", "__", ".sql", TypeUndo, "1", "undo init", false},
 		{"V1__init.txt", "V", "R", "U", "__", ".sql", "", "", "", true}, // suffix mismatch
 		{"V1_init.sql", "V", "R", "U", "__", ".sql", "", "", "", true},  // separator mismatch
-		{"R1__init.sql", "V", "R", "U", "__", ".sql", "", "", "", true},  // repeatable has version
-		{"X1__init.sql", "V", "R", "U", "__", ".sql", "", "", "", true},  // invalid prefix
+		{"R1__init.sql", "V", "R", "U", "__", ".sql", "", "", "", true}, // repeatable has version
+		{"X1__init.sql", "V", "R", "U", "__", ".sql", "", "", "", true}, // invalid prefix
 	}
 
 	for _, tt := range tests {
@@ -128,5 +129,20 @@ func TestFileProvider_GetMigrations(t *testing.T) {
 	// alphabetical check for rest
 	if migs[2].Script != "R__views.sql" && migs[3].Script != "R__views.sql" {
 		t.Errorf("expected R__views.sql in results")
+	}
+}
+
+func TestFileProvider_RejectsMisnamedSQL(t *testing.T) {
+	fsys := fstest.MapFS{
+		"migrations/V1_init.sql": &fstest.MapFile{Data: []byte("SELECT 1;")},
+		"migrations/notes.txt":   &fstest.MapFile{Data: []byte("not sql")},
+	}
+	provider := NewFileProvider([]string{"embed:migrations"}, fsys)
+	_, err := provider.GetMigrations()
+	if err == nil {
+		t.Fatal("expected misnamed sql file to fail discovery")
+	}
+	if !strings.Contains(err.Error(), "V1_init.sql") || !strings.Contains(err.Error(), "__") {
+		t.Fatalf("error = %v", err)
 	}
 }

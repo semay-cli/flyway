@@ -67,18 +67,49 @@ func (m *Manager) Rebind(query string) string {
 }
 
 // TableExists checks if the history table exists in the schema.
+// A missing table is (false, nil). A missing schema, a permission error, or a
+// connection error is returned so callers do not treat it as "create the table".
 func (m *Manager) TableExists(ctx context.Context, conn *sql.Conn) (bool, error) {
-	quoted := m.dialect.QuotedTable(m.schema, m.table)
-
-	// A simple SELECT query check is dialect-safe if it fails or succeeds,
-	// but querying schema metadata or doing a light query is better.
+	quoted := m.QuotedTable()
 	query := fmt.Sprintf("SELECT 1 FROM %s WHERE 1=0", quoted)
 	_, err := conn.ExecContext(ctx, query)
-	if err != nil {
-		// Table doesn't exist (usually)
+	if err == nil {
+		return true, nil
+	}
+	tableMissing, schemaMissing := classifyRelationError(err)
+	if schemaMissing {
+		return false, fmt.Errorf("schema %q does not exist, so history table %s cannot be used: %w. Create the schema before migrating, and check WithSchema against the connection search_path", m.schema, quoted, err)
+	}
+	if tableMissing {
 		return false, nil
 	}
-	return true, nil
+	return false, fmt.Errorf("failed to check whether history table %s exists (this is not a missing table; the table was not created): %w", quoted, err)
+}
+
+// classifyRelationError reports whether err means the history table is absent
+// or the schema itself is absent. Other errors must be surfaced as-is.
+func classifyRelationError(err error) (tableMissing, schemaMissing bool) {
+	if err == nil {
+		return false, false
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "sqlstate 3f000") || strings.Contains(msg, "(3f000)") {
+		return false, true
+	}
+	// Postgres: schema "foo" does not exist. Do not match flyway_schema_history.
+	if strings.Contains(msg, "schema \"") && strings.Contains(msg, "does not exist") {
+		return false, true
+	}
+	if strings.Contains(msg, "no such table") ||
+		strings.Contains(msg, "doesn't exist") ||
+		strings.Contains(msg, "does not exist") ||
+		strings.Contains(msg, "invalid object name") ||
+		strings.Contains(msg, "unknown table") ||
+		strings.Contains(msg, "sqlstate 42p01") ||
+		strings.Contains(msg, "42s02") {
+		return true, false
+	}
+	return false, false
 }
 
 // CreateTable initializes the schema history table.
@@ -96,7 +127,7 @@ ORDER BY installed_rank ASC`, quoted)
 
 	rows, err := conn.QueryContext(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query history records: %w", err)
+		return nil, fmt.Errorf("failed to query history table %s: %w", quoted, err)
 	}
 	defer rows.Close()
 
@@ -119,7 +150,7 @@ ORDER BY installed_rank ASC`, quoted)
 			&rec.Success,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan history record row: %w", err)
+			return nil, fmt.Errorf("failed to scan history row from %s: %w", quoted, err)
 		}
 
 		if ver.Valid {
@@ -127,6 +158,9 @@ ORDER BY installed_rank ASC`, quoted)
 		}
 		rec.InstalledOn = installedOn
 		records = append(records, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed while reading history table %s: %w", quoted, err)
 	}
 	return records, nil
 }
@@ -159,9 +193,16 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, quoted)
 		rec.Success,
 	)
 	if err != nil {
-		return fmt.Errorf("failed to insert history record: %w", err)
+		return fmt.Errorf("failed to insert history row for script %q version %q into %s (success=%t, installed_rank=%d): %w", rec.Script, displayVersion(rec.Version), quoted, rec.Success, rec.InstalledRank, err)
 	}
 	return nil
+}
+
+func displayVersion(v *string) string {
+	if v == nil || *v == "" {
+		return "(none)"
+	}
+	return *v
 }
 
 // UpdateRecord updates the checksum and success status of a record by rank.
@@ -172,7 +213,7 @@ func (m *Manager) UpdateRecord(ctx context.Context, conn *sql.Conn, rank int, ch
 
 	_, err := conn.ExecContext(ctx, query, checksum, success, rank)
 	if err != nil {
-		return fmt.Errorf("failed to update history record: %w", err)
+		return fmt.Errorf("failed to update history row installed_rank %d in %s: %w", rank, quoted, err)
 	}
 	return nil
 }
@@ -185,7 +226,7 @@ func (m *Manager) DeleteRecord(ctx context.Context, conn *sql.Conn, rank int) er
 
 	_, err := conn.ExecContext(ctx, query, rank)
 	if err != nil {
-		return fmt.Errorf("failed to delete history record: %w", err)
+		return fmt.Errorf("failed to delete history row installed_rank %d from %s: %w", rank, quoted, err)
 	}
 	return nil
 }

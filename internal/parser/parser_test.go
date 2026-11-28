@@ -101,3 +101,12 @@ func TestSQLParser_SplitStatements(t *testing.T) {
 		})
 	}
 }
+
+func TestUnresolvedPlaceholders(t *testing.T) {
+	p := NewSQLParser(map[string]string{"env": "dev"}, "${", "}")
+	replaced := p.ReplacePlaceholders("CREATE TABLE t_${env} (id INT); -- ${missing_key} and ${env}")
+	got := p.UnresolvedPlaceholders(replaced)
+	if len(got) != 1 || got[0] != "${missing_key}" {
+		t.Fatalf("got %v", got)
+	}
+}

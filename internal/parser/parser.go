@@ -26,6 +26,41 @@ func NewSQLParser(placeholders map[string]string, prefix, suffix string) *SQLPar
 	}
 }
 
+// UnresolvedPlaceholders returns placeholder tokens still present in sql.
+// Tokens whose key contains whitespace or quotes are ignored.
+func (p *SQLParser) UnresolvedPlaceholders(sql string) []string {
+	prefix := p.PlaceholderPrefix
+	suffix := p.PlaceholderSuffix
+	if prefix == "" || suffix == "" || sql == "" {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []string
+	rest := sql
+	for {
+		i := strings.Index(rest, prefix)
+		if i < 0 {
+			return out
+		}
+		rest = rest[i+len(prefix):]
+		j := strings.Index(rest, suffix)
+		if j < 0 {
+			return out
+		}
+		key := rest[:j]
+		rest = rest[j+len(suffix):]
+		if key == "" || strings.ContainsAny(key, " \t\r\n\"'`") {
+			continue
+		}
+		token := prefix + key + suffix
+		if _, ok := seen[token]; ok {
+			continue
+		}
+		seen[token] = struct{}{}
+		out = append(out, token)
+	}
+}
+
 // ReplacePlaceholders substitutes all placeholders like ${name} with their values.
 func (p *SQLParser) ReplacePlaceholders(sql string) string {
 	if len(p.Placeholders) == 0 {

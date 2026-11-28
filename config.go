@@ -13,9 +13,9 @@ import (
 
 // Config holds the full parameter set for running Flyway.
 type Config struct {
-	Driver string   `json:"driver" yaml:"driver"`
-	DSN    string   `json:"dsn" yaml:"dsn"`
-	DB     *sql.DB  `json:"-" yaml:"-"` // Pre-configured DB client handle, if provided
+	Driver string      `json:"driver" yaml:"driver"`
+	DSN    string      `json:"dsn" yaml:"dsn"`
+	DB     *sql.DB     `json:"-" yaml:"-"` // Pre-configured DB client handle, if provided
 	FS     interface{} `json:"-" yaml:"-"` // Must be fs.FS if loading embedded migrations
 
 	Locations []string `json:"locations" yaml:"locations"`
@@ -36,11 +36,14 @@ type Config struct {
 	PlaceholderSuffix      string            `json:"placeholderSuffix" yaml:"placeholderSuffix"`
 	PlaceholderReplacement bool              `json:"placeholderReplacement" yaml:"placeholderReplacement"`
 
-	LockRetryCount   int           `json:"lockRetryCount" yaml:"lockRetryCount"`
+	LockRetryCount    int           `json:"lockRetryCount" yaml:"lockRetryCount"`
 	LockRetryInterval time.Duration `json:"lockRetryInterval" yaml:"lockRetryInterval"`
-	Timeout          time.Duration `json:"timeout" yaml:"timeout"`
+	Timeout           time.Duration `json:"timeout" yaml:"timeout"`
 
 	Callbacks Callbacks `json:"-" yaml:"-"`
+	// Logger receives why each script ran, was skipped, or failed.
+	// Nil uses the stderr logger. *slog.Logger implements Logger.
+	Logger Logger `json:"-" yaml:"-"`
 }
 
 // DefaultConfig outputs standard, production-safe configuration defaults.
@@ -203,6 +206,10 @@ func WithPlaceholderPrefix(prefix string) Option {
 
 func WithPlaceholderSuffix(suffix string) Option {
 	return func(c *Config) { c.PlaceholderSuffix = suffix }
+}
+
+func WithLogger(l Logger) Option {
+	return func(c *Config) { c.Logger = l }
 }
 
 func WithCallback(event Event, cb Callback) Option {

@@ -104,7 +104,7 @@ func (p *FileProvider) scanFS(root fs.FS, startPath string, isEmbed bool, migrat
 	// If it's local filesystem and not using os.DirFS directly, we can use filepath.WalkDir
 	// But os.DirFS makes walk consistent. The only issue is that os.DirFS does not support absolute paths
 	// or paths like "../". So for filesystem, if the path is relative/absolute, we handle it.
-	
+
 	walkFunc := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -114,14 +114,13 @@ func (p *FileProvider) scanFS(root fs.FS, startPath string, isEmbed bool, migrat
 		}
 
 		name := filepath.Base(path)
-		if !strings.HasSuffix(name, p.Suffix) {
+		if !strings.HasSuffix(strings.ToLower(name), strings.ToLower(p.Suffix)) {
 			return nil
 		}
 
 		version, desc, mType, err := ParseMigrationFileName(name, p.VPrefix, p.RPrefix, p.UPrefix, p.Separator, p.Suffix)
 		if err != nil {
-			// Not a valid migration file name structure, skip it
-			return nil
+			return fmt.Errorf("refusing to skip %q: %w. A %s file in a migration location must be named V<version>%s<description>%s, R%s<description>%s, or U<version>%s<description>%s. Rename it or remove it", path, err, p.Suffix, p.Separator, p.Suffix, p.Separator, p.Suffix, p.Separator, p.Suffix)
 		}
 
 		if seen[name] {
